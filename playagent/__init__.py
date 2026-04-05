@@ -31,5 +31,4 @@ __all__ = [
     "TraceEvent",
     "ToolCall",
     "ClassificationResult",
-    "__version__",
 ]

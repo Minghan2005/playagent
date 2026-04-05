@@ -74,7 +74,7 @@ def cli_app(monkeypatch):
 
     module = importlib.import_module("playagent.cli")
     module = importlib.reload(module)
-    return module.app
+    return module.cli
 
 
 @pytest.fixture

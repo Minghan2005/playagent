@@ -45,3 +45,8 @@ select = ["E", "F", "I", "UP"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+markers = ["integration: marks tests that make real LLM API calls"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["playagent*"]
