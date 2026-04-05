@@ -19,9 +19,9 @@ TOOL_CYAN = "#67e8f9"
 OFF_WHITE = "#f1f5f9"
 MUTED_GRAY = "#6b7280"
 
-app = typer.Typer(help="PlayAgent CLI")
+cli = typer.Typer(help="PlayAgent CLI")
 trace_app = typer.Typer(help="Trace inspection commands")
-app.add_typer(trace_app, name="trace")
+cli.add_typer(trace_app, name="trace")
 
 
 class CLIState:
@@ -38,7 +38,7 @@ def _version_callback(value: bool) -> None:
         raise typer.Exit()
 
 
-@app.callback()
+@cli.callback()
 def main(
     ctx: typer.Context,
     quiet: bool = typer.Option(False, "--quiet", help="Suppress Rich formatting."),
@@ -215,7 +215,7 @@ def trace_list(ctx: typer.Context, last: int = typer.Option(20, "--last", min=1)
     Console().print(table)
 
 
-@app.command("report")
+@cli.command("report")
 def report(
     ctx: typer.Context,
     last: int | None = typer.Option(None, "--last", min=1),
@@ -264,6 +264,12 @@ def report(
                 }
             )
         )
+
+
+def app() -> None:
+    """Console script entrypoint."""
+    cli()
+
 
 if __name__ == "__main__":
     app()
