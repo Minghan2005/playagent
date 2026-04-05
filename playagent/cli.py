@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import typer
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-import typer
 
 from playagent.storage import get_classification, get_report_stats, get_session, get_trace_events, list_sessions
 
@@ -78,6 +78,14 @@ def _duration_seconds(started_at: str, ended_at: str | None) -> str:
         return "-"
 
 
+def _extract_user_message(messages: list[dict[str, Any]]) -> str:
+    for message in reversed(messages):
+        if message.get("role") == "user":
+            content = message.get("content", "")
+            return str(content)
+    return ""
+
+
 def _render_plain_trace_view(trace_id: str) -> str:
     session = get_session(trace_id)
     events = get_trace_events(trace_id)
@@ -94,6 +102,7 @@ def _render_plain_trace_view(trace_id: str) -> str:
     ]
     for event in events:
         lines.append(f"Turn {event.turn} | model={event.model} | latency={event.latency_ms}ms")
+        lines.append(f"User: {_extract_user_message(event.messages)}")
         lines.append(f"Assistant: {event.response_content}")
         if event.tool_calls:
             for tc in event.tool_calls:
@@ -140,6 +149,7 @@ def trace_view(ctx: typer.Context, trace_id: str) -> None:
         lines = [
             f"[bold]Model:[/bold] {event.model}",
             f"[bold]Latency:[/bold] {event.latency_ms}ms",
+            f"[bold]User:[/bold] {_extract_user_message(event.messages)}",
             f"[bold]Assistant:[/bold] {event.response_content}",
         ]
         if event.tool_calls:
@@ -254,7 +264,6 @@ def report(
                 }
             )
         )
-
 
 if __name__ == "__main__":
     app()
