@@ -206,6 +206,7 @@ playagent trace list --last N
 playagent report
 playagent report --last N
 playagent report --format json
+playagent doctor
 playagent --version
 ```
 
