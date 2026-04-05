@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from playagent.models import ToolCall
-from playagent.storage import get_trace_events
+from playagent.storage import get_session, get_trace_events
 
 
 class AssertionFailedError(Exception):
@@ -62,6 +63,12 @@ class AssertionChain:
 
     def __init__(self, trace_id: str) -> None:
         self.trace_id = trace_id
+        # Scenario: user passes a session ID that was never recorded or was already deleted.
+        if get_session(trace_id) is None:
+            raise AssertionFailedError(
+                f"Session '{trace_id}' not found. "
+                f"Run 'playagent trace list' to see available sessions."
+            )
         self.events = get_trace_events(trace_id)
         self._tool_calls: list[tuple[ToolCall, int]] = []
         for event in self.events:
@@ -70,7 +77,9 @@ class AssertionChain:
         self._last_tool_name: str | None = None
 
     def _tool_occurrences(self, tool_name: str) -> list[tuple[ToolCall, int]]:
-        return [(tool_call, turn) for tool_call, turn in self._tool_calls if tool_call.name == tool_name]
+        return [
+            (tool_call, turn) for tool_call, turn in self._tool_calls if tool_call.name == tool_name
+        ]
 
     def _first_tool_position(self, tool_name: str) -> int | None:
         for idx, (tool_call, _turn) in enumerate(self._tool_calls):

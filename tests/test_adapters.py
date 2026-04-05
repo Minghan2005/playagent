@@ -60,7 +60,15 @@ def anthropic_adapter_module(monkeypatch):
     return module
 
 
-def _openai_response(*, model="gpt-4o", content="hello", tool_calls=None, finish_reason="stop", prompt=10, completion=5):
+def _openai_response(
+    *,
+    model="gpt-4o",
+    content="hello",
+    tool_calls=None,
+    finish_reason="stop",
+    prompt=10,
+    completion=5,
+):
     message = SimpleNamespace(content=content, tool_calls=tool_calls)
     choice = SimpleNamespace(message=message, finish_reason=finish_reason)
     usage = SimpleNamespace(prompt_tokens=prompt, completion_tokens=completion)
@@ -72,9 +80,13 @@ def _openai_tool_call(name: str, args: dict, call_id: str = "call_1"):
     return SimpleNamespace(function=fn, id=call_id)
 
 
-def _anthropic_response(*, model="claude-3", content_blocks=None, in_tokens=11, out_tokens=7, stop_reason="end_turn"):
+def _anthropic_response(
+    *, model="claude-3", content_blocks=None, in_tokens=11, out_tokens=7, stop_reason="end_turn"
+):
     usage = SimpleNamespace(input_tokens=in_tokens, output_tokens=out_tokens)
-    return SimpleNamespace(model=model, content=content_blocks or [], usage=usage, stop_reason=stop_reason)
+    return SimpleNamespace(
+        model=model, content=content_blocks or [], usage=usage, stop_reason=stop_reason
+    )
 
 
 def test_openai_adapter_captures_trace(playagent_storage, openai_adapter_module):
@@ -86,7 +98,9 @@ def test_openai_adapter_captures_trace(playagent_storage, openai_adapter_module)
 
     @record
     def agent(prompt: str):
-        return client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": prompt}])
+        return client.chat.completions.create(
+            model="gpt-4o", messages=[{"role": "user", "content": prompt}]
+        )
 
     result = agent("weather?")
 
@@ -102,13 +116,17 @@ def test_openai_adapter_captures_trace(playagent_storage, openai_adapter_module)
 def test_openai_adapter_captures_tool_calls(playagent_storage, openai_adapter_module):
     tool_calls = [_openai_tool_call("search", {"query": "invoice 123"}, call_id="tc_a")]
     openai_adapter_module.openai.OpenAI._create_impl = staticmethod(
-        lambda *a, **k: _openai_response(content="", tool_calls=tool_calls, finish_reason="tool_calls")
+        lambda *a, **k: _openai_response(
+            content="", tool_calls=tool_calls, finish_reason="tool_calls"
+        )
     )
     client = openai_adapter_module.OpenAI(api_key="fake")
 
     @record
     def agent():
-        return client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "go"}])
+        return client.chat.completions.create(
+            model="gpt-4o", messages=[{"role": "user", "content": "go"}]
+        )
 
     agent()
     session = list_sessions(limit=1, db_path=playagent_storage)[0]
@@ -127,7 +145,9 @@ def test_openai_adapter_captures_error(playagent_storage, openai_adapter_module)
 
     @record
     def agent():
-        return client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "go"}])
+        return client.chat.completions.create(
+            model="gpt-4o", messages=[{"role": "user", "content": "go"}]
+        )
 
     with pytest.raises(RuntimeError, match="openai failure"):
         agent()
@@ -139,7 +159,9 @@ def test_openai_adapter_captures_error(playagent_storage, openai_adapter_module)
 
 
 def test_openai_adapter_standalone_session(playagent_storage, openai_adapter_module):
-    openai_adapter_module.openai.OpenAI._create_impl = staticmethod(lambda *a, **k: _openai_response())
+    openai_adapter_module.openai.OpenAI._create_impl = staticmethod(
+        lambda *a, **k: _openai_response()
+    )
     client = openai_adapter_module.OpenAI(api_key="fake")
 
     client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "ping"}])
@@ -154,7 +176,9 @@ def test_openai_adapter_returns_original_response(playagent_storage, openai_adap
     openai_adapter_module.openai.OpenAI._create_impl = staticmethod(lambda *a, **k: response)
     client = openai_adapter_module.OpenAI(api_key="fake")
 
-    returned = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "ping"}])
+    returned = client.chat.completions.create(
+        model="gpt-4o", messages=[{"role": "user", "content": "ping"}]
+    )
     assert returned is response
 
 
@@ -187,7 +211,9 @@ def test_anthropic_adapter_captures_trace(playagent_storage, anthropic_adapter_m
 
     @record
     def agent():
-        return client.messages.create(model="claude-3", messages=[{"role": "user", "content": "weather"}])
+        return client.messages.create(
+            model="claude-3", messages=[{"role": "user", "content": "weather"}]
+        )
 
     agent()
     session = list_sessions(limit=1, db_path=playagent_storage)[0]
@@ -207,7 +233,9 @@ def test_anthropic_adapter_captures_tool_use_blocks(playagent_storage, anthropic
 
     @record
     def agent():
-        return client.messages.create(model="claude-3", messages=[{"role": "user", "content": "go"}])
+        return client.messages.create(
+            model="claude-3", messages=[{"role": "user", "content": "go"}]
+        )
 
     agent()
     session = list_sessions(limit=1, db_path=playagent_storage)[0]
@@ -225,7 +253,9 @@ def test_anthropic_adapter_captures_error(playagent_storage, anthropic_adapter_m
 
     @record
     def agent():
-        return client.messages.create(model="claude-3", messages=[{"role": "user", "content": "go"}])
+        return client.messages.create(
+            model="claude-3", messages=[{"role": "user", "content": "go"}]
+        )
 
     with pytest.raises(RuntimeError, match="anthropic failure"):
         agent()
@@ -245,7 +275,9 @@ def test_anthropic_adapter_maps_tokens_correctly(playagent_storage, anthropic_ad
 
     @record
     def agent():
-        return client.messages.create(model="claude-3", messages=[{"role": "user", "content": "go"}])
+        return client.messages.create(
+            model="claude-3", messages=[{"role": "user", "content": "go"}]
+        )
 
     agent()
     session = list_sessions(limit=1, db_path=playagent_storage)[0]
@@ -264,7 +296,9 @@ def test_anthropic_adapter_maps_stop_reason(playagent_storage, anthropic_adapter
 
     @record
     def agent_end_turn():
-        return client.messages.create(model="claude-3", messages=[{"role": "user", "content": "go"}])
+        return client.messages.create(
+            model="claude-3", messages=[{"role": "user", "content": "go"}]
+        )
 
     agent_end_turn()
     session = list_sessions(limit=1, db_path=playagent_storage)[0]
@@ -277,7 +311,9 @@ def test_anthropic_adapter_maps_stop_reason(playagent_storage, anthropic_adapter
 
     @record
     def agent_tool_use():
-        return client.messages.create(model="claude-3", messages=[{"role": "user", "content": "go"}])
+        return client.messages.create(
+            model="claude-3", messages=[{"role": "user", "content": "go"}]
+        )
 
     agent_tool_use()
     session2 = list_sessions(limit=1, db_path=playagent_storage)[0]

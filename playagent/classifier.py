@@ -13,23 +13,31 @@ _CLASSIFIER_SYSTEM_PROMPT = """You are a strict evaluator of agent execution tra
 Classify the run as passed or failed and, if failed, choose exactly one failure type.
 
 Failure types:
-- hallucination: agent asserted facts, cited sources, or gave specific details not present in any tool response or provided context.
+- hallucination: agent asserted facts, cited sources, or gave specific details
+  not present in any tool response or provided context.
 - wrong_tool: agent called a tool that was inappropriate or counterproductive for the task.
-- infinite_loop: agent called the same tool 3+ times with identical or near-identical parameters without progress.
+- infinite_loop: agent called the same tool 3+ times with identical or near-identical
+  parameters without progress.
 - context_loss: agent lost track of the original user goal mid-conversation.
 - timeout: agent exceeded maximum turn count without completing the user's goal.
 - goal_drift: agent completed a task but not the one the user requested.
 
 Concrete examples:
-- hallucination example: tool output says "invoice not found", but assistant says "invoice was paid on April 2."
+- hallucination example: tool output says "invoice not found", but assistant says
+  "invoice was paid on April 2."
 - wrong_tool example: user asks to summarize invoice 123, but agent calls get_weather().
-- infinite_loop example: agent calls search(query="invoice 123") on turns 3, 4, and 5 with no new evidence.
-- context_loss example: user asks for invoice summary, but assistant responds with account settings details.
-- timeout example: many planning turns occur and no final answer is produced before max-turn budget.
-- goal_drift example: user asks for invoice total, assistant returns policy-change summary instead.
+- infinite_loop example: agent calls search(query="invoice 123") on turns 3, 4, and 5
+  with no new evidence.
+- context_loss example: user asks for invoice summary, but assistant responds with
+  account settings details.
+- timeout example: many planning turns occur and no final answer is produced before
+  max-turn budget.
+- goal_drift example: user asks for invoice total, assistant returns policy-change
+  summary instead.
 
 Return ONLY JSON with this exact schema:
-{"status":"passed|failed","failure_type":null|"hallucination|wrong_tool|infinite_loop|context_loss|timeout|goal_drift","confidence":0.0,"explanation":"..."}
+{"status":"passed|failed","failure_type":null|"hallucination|wrong_tool|infinite_loop|
+context_loss|timeout|goal_drift","confidence":0.0,"explanation":"..."}
 """
 
 _GOAL_SYSTEM_PROMPT = """You are a strict evaluator of whether an agent completed an expected goal.
@@ -85,8 +93,15 @@ def _call_openai_json(system_prompt: str, user_prompt: str, model: str) -> dict[
         import openai
     except ImportError as exc:  # pragma: no cover
         raise ImportError(
-            "Classifier requires openai package. Install with: pip install playagent[openai]"
+            "Classifier requires the openai package. Install it with: pip install playagent[openai]"
         ) from exc
+
+    # Scenario: user forgot to set OPENAI_API_KEY before calling classify_trace().
+    if not os.getenv("OPENAI_API_KEY"):
+        raise OSError(
+            "OPENAI_API_KEY is not set. "
+            "Add it to your .env file or set it as an environment variable."
+        )
 
     client = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
     response = client.chat.completions.create(
@@ -98,7 +113,31 @@ def _call_openai_json(system_prompt: str, user_prompt: str, model: str) -> dict[
         temperature=0,
     )
     content = response.choices[0].message.content if response.choices else "{}"
-    parsed = json.loads(_strip_code_fences(content or "{}"))
+    cleaned = _strip_code_fences(content or "{}")
+
+    # Scenario: LLM returns a non-JSON response (e.g. a refusal or markdown prose).
+    # Log a warning and return a safe low-confidence failed result rather than crashing.
+    try:
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError:
+        import logging
+
+        preview = cleaned[:200]
+        logging.warning(
+            "Classifier returned invalid JSON. Raw response: %s. "
+            "Returning low-confidence failed result.",
+            preview,
+        )
+        return {
+            "status": "failed",
+            "failure_type": "context_loss",
+            "confidence": 0.0,
+            "explanation": (
+                f"Classifier returned invalid JSON. Raw response: {preview!r}. "
+                "Returning low-confidence failed result."
+            ),
+        }
+
     if not isinstance(parsed, dict):
         raise ValueError("Classifier response was not a JSON object.")
     return parsed
@@ -115,7 +154,9 @@ def _normalize_classification_payload(payload: dict[str, Any]) -> dict[str, Any]
 
     confidence = float(payload.get("confidence", 0.0) or 0.0)
     confidence = max(0.0, min(1.0, confidence))
-    explanation = str(payload.get("explanation", "No explanation provided.") or "No explanation provided.")
+    explanation = str(
+        payload.get("explanation", "No explanation provided.") or "No explanation provided."
+    )
 
     return {
         "status": status,
@@ -164,7 +205,9 @@ def classify_trace(trace_id: str) -> ClassificationResult:
             "choose the most supported classification from evidence in the trace only.\n\n"
             f"Trace:\n{trace_text}"
         )
-        second_payload = _call_openai_json(_CLASSIFIER_SYSTEM_PROMPT, confirmation_prompt, model_name)
+        second_payload = _call_openai_json(
+            _CLASSIFIER_SYSTEM_PROMPT, confirmation_prompt, model_name
+        )
         second = _normalize_classification_payload(second_payload)
         chosen = second if second["confidence"] >= first["confidence"] else first
 
@@ -209,7 +252,9 @@ def score_goal(trace_id: str, expected_goal: str) -> dict[str, Any]:
     partial = bool(payload.get("partial", False))
     score = float(payload.get("score", 0.0) or 0.0)
     score = max(0.0, min(1.0, score))
-    explanation = str(payload.get("explanation", "No explanation provided.") or "No explanation provided.")
+    explanation = str(
+        payload.get("explanation", "No explanation provided.") or "No explanation provided."
+    )
 
     return {
         "completed": completed,

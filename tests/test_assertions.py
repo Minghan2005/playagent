@@ -44,24 +44,34 @@ def test_before_raises_wrong_order(playagent_storage, sample_trace_event):
 
 
 def test_with_param_contains_passes(playagent_storage, sample_trace_event):
-    assert_trace(sample_trace_event.session_id).tool_called("search").with_param("query", contains("invoice"))
+    assert_trace(sample_trace_event.session_id).tool_called("search").with_param(
+        "query", contains("invoice")
+    )
 
 
 def test_with_param_contains_fails(playagent_storage, sample_trace_event):
     with pytest.raises(AssertionFailedError):
-        assert_trace(sample_trace_event.session_id).tool_called("search").with_param("query", contains("weather"))
+        assert_trace(sample_trace_event.session_id).tool_called("search").with_param(
+            "query", contains("weather")
+        )
 
 
 def test_with_param_starts_with(playagent_storage, sample_trace_event):
-    assert_trace(sample_trace_event.session_id).tool_called("search").with_param("query", starts_with("invoice"))
+    assert_trace(sample_trace_event.session_id).tool_called("search").with_param(
+        "query", starts_with("invoice")
+    )
 
 
 def test_with_param_matches_regex(playagent_storage, sample_trace_event):
-    assert_trace(sample_trace_event.session_id).tool_called("search").with_param("query", matches(r"invoice\s+123"))
+    assert_trace(sample_trace_event.session_id).tool_called("search").with_param(
+        "query", matches(r"invoice\s+123")
+    )
 
 
 def test_with_param_equals(playagent_storage, sample_trace_event):
-    assert_trace(sample_trace_event.session_id).tool_called("search").with_param("query", equals("invoice 123"))
+    assert_trace(sample_trace_event.session_id).tool_called("search").with_param(
+        "query", equals("invoice 123")
+    )
 
 
 def test_exactly_correct_count(playagent_storage, sample_trace_event):
@@ -74,9 +84,9 @@ def test_exactly_wrong_count(playagent_storage, sample_trace_event):
 
 
 def test_chain_combined_assertions(playagent_storage, sample_trace_event):
-    assert_trace(sample_trace_event.session_id).tool_called("search").before("summarize").with_param(
-        "query", contains("invoice")
-    ).exactly(1)
+    assert_trace(sample_trace_event.session_id).tool_called("search").before(
+        "summarize"
+    ).with_param("query", contains("invoice")).exactly(1)
 
 
 def test_assertion_error_message_contains_tool_name(playagent_storage, sample_trace_event):

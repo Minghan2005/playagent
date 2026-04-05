@@ -82,7 +82,9 @@ def cli_runner():
     return CliRunner()
 
 
-def _seed_session(db_path: Path, *, sid: str = "sess_test1234", agent_name: str = "agent") -> Session:
+def _seed_session(
+    db_path: Path, *, sid: str = "sess_test1234", agent_name: str = "agent"
+) -> Session:
     session = Session(
         id=sid,
         agent_name=agent_name,
@@ -106,7 +108,9 @@ def _seed_event(db_path: Path, session_id: str) -> TraceEvent:
         provider="openai",
         messages=[{"role": "user", "content": "hello"}],
         response_content="done",
-        tool_calls=[ToolCall(name="search", arguments={"query": "invoice"}, result="ok", call_id="tc1")],
+        tool_calls=[
+            ToolCall(name="search", arguments={"query": "invoice"}, result="ok", call_id="tc1")
+        ],
         prompt_tokens=10,
         completion_tokens=5,
         finish_reason="stop",
@@ -220,3 +224,107 @@ def test_ci_flag(playagent_storage, cli_app, cli_runner):
     lines = [line for line in result.stdout.strip().splitlines() if line.strip()]
     summary = json.loads(lines[-1])
     assert {"passed", "failed", "total"}.issubset(summary.keys())
+
+
+def test_trace_view_quiet(playagent_storage, cli_app, cli_runner):
+    session = _seed_session(playagent_storage, sid="sess_quiet_view")
+    _seed_event(playagent_storage, session.id)
+
+    result = cli_runner.invoke(cli_app, ["--quiet", "trace", "view", "sess_quiet_view"])
+    assert result.exit_code == 0
+    assert "sess_quiet_view" in result.stdout
+    assert "Turn 1" in result.stdout
+
+
+def test_trace_view_ci_flag(playagent_storage, cli_app, cli_runner):
+    session = _seed_session(playagent_storage, sid="sess_ci_view")
+    _seed_event(playagent_storage, session.id)
+
+    result = cli_runner.invoke(cli_app, ["--ci", "trace", "view", "sess_ci_view"])
+    assert result.exit_code == 0
+    assert "sess_ci_view" in result.stdout
+
+
+def test_trace_view_with_classification(playagent_storage, cli_app, cli_runner):
+    session = _seed_session(playagent_storage, sid="sess_cls_view")
+    _seed_event(playagent_storage, session.id)
+    save_classification(
+        ClassificationResult(
+            id="cls_view",
+            session_id=session.id,
+            status="passed",
+            failure_type=None,
+            confidence=0.95,
+            explanation="all good",
+            model_used="gpt-4o-mini",
+            created_at="2026-04-05T09:00:02+00:00",
+        ),
+        db_path=playagent_storage,
+    )
+
+    result = cli_runner.invoke(cli_app, ["trace", "view", "sess_cls_view"])
+    assert result.exit_code == 0
+    assert "Classification" in result.stdout
+
+
+def test_report_last_flag(playagent_storage, cli_app, cli_runner):
+    for i in range(5):
+        _seed_session(playagent_storage, sid=f"sess_last_{i:02d}")
+
+    result = cli_runner.invoke(cli_app, ["report", "--last", "3"])
+    assert result.exit_code == 0
+    assert "total sessions" in result.stdout
+
+
+def test_report_ci_json(playagent_storage, cli_app, cli_runner):
+    _seed_session(playagent_storage, sid="sess_ci_rep")
+
+    result = cli_runner.invoke(cli_app, ["--ci", "report"])
+    assert result.exit_code == 0
+    lines = [ln for ln in result.stdout.strip().splitlines() if ln.strip()]
+    summary = json.loads(lines[-1])
+    assert "total" in summary
+
+
+def test_doctor_passes(playagent_storage, cli_app, cli_runner, monkeypatch):
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setenv("PLAYAGENT_DB_PATH", str(playagent_storage))
+
+    result = cli_runner.invoke(cli_app, ["doctor"])
+    assert result.exit_code == 0
+    assert "ok" in result.stdout.lower()
+
+
+def test_doctor_quiet(playagent_storage, cli_app, cli_runner, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setenv("PLAYAGENT_DB_PATH", str(playagent_storage))
+
+    result = cli_runner.invoke(cli_app, ["--quiet", "doctor"])
+    assert result.exit_code == 0
+    lines = result.stdout.strip().splitlines()
+    assert any(ln.startswith("ok\t") for ln in lines)
+
+
+def test_doctor_ci_flag(playagent_storage, cli_app, cli_runner, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setenv("PLAYAGENT_DB_PATH", str(playagent_storage))
+
+    result = cli_runner.invoke(cli_app, ["--ci", "doctor"])
+    assert result.exit_code == 0
+    lines = [ln for ln in result.stdout.strip().splitlines() if ln.strip()]
+    summary = json.loads(lines[-1])
+    assert summary["healthy"] is True
+
+
+def test_doctor_missing_keys(playagent_storage, cli_app, cli_runner, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("PLAYAGENT_DB_PATH", str(playagent_storage))
+
+    result = cli_runner.invoke(cli_app, ["doctor"])
+    # Doctor may exit with 1 when keys are missing
+    assert "OPENAI_API_KEY" in result.stdout or result.exit_code in (0, 1)

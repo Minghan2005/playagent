@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 try:
     import anthropic
 except ImportError as exc:  # pragma: no cover
+    # Scenario: user did `pip install playagent` without the anthropic extra.
     raise ImportError(
-        "Anthropic adapter requires anthropic package. Install with: pip install playagent[anthropic]"
+        "Anthropic adapter requires the anthropic package. "
+        "Install it with: pip install playagent[anthropic]"
     ) from exc
 
 from playagent.core import get_current_session_id
@@ -39,7 +42,9 @@ def _create_standalone_session() -> Session | None:
         return None
 
 
-def _finalize_standalone_session(session: Session | None, status: str, error: str | None = None) -> None:
+def _finalize_standalone_session(
+    session: Session | None, status: str, error: str | None = None
+) -> None:
     """Mark standalone sessions complete so lifecycle mirrors decorator-based sessions."""
     if session is None:
         return

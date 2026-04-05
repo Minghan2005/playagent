@@ -63,8 +63,15 @@ def sample_trace_event(playagent_storage: Path, sample_session: Session) -> Trac
         messages=[{"role": "user", "content": "Find invoice 123"}],
         response_content="Found invoice details.",
         tool_calls=[
-            ToolCall(name="search", arguments={"query": "invoice 123"}, result="found", call_id="tc_1"),
-            ToolCall(name="summarize", arguments={"text": "invoice 123 data"}, result="summary", call_id="tc_2"),
+            ToolCall(
+                name="search", arguments={"query": "invoice 123"}, result="found", call_id="tc_1"
+            ),
+            ToolCall(
+                name="summarize",
+                arguments={"text": "invoice 123 data"},
+                result="summary",
+                call_id="tc_2",
+            ),
         ],
         prompt_tokens=12,
         completion_tokens=8,

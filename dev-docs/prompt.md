@@ -967,6 +967,7 @@ For any failing item: fix it before moving to Prompt 29.
 Prepare and execute the initial launch commit.
 
 Steps:
+mak sure evething that should be ignored are ignored in a .gitignore
 1. Run ruff format . to format all Python files
 2. Run ruff check . — fix any remaining issues
 3. Run pytest tests/ -m "not integration" — confirm all pass
@@ -1025,6 +1026,8 @@ Steps:
    - Description renders correctly
    - Install command shows correctly
 
+  OR make sure the publish.yml is ready and give me the step by step to complete it
+
 7. Create GitHub Release:
    - Go to github.com/emartai/playagent/releases
    - New release from tag v0.1.0
@@ -1034,11 +1037,7 @@ Steps:
 
 PlayAgent v0.1.0 is now live.
 
-Post-launch actions (outside this prompt):
-- Submit Show HN post
-- Post to ProductHunt
-- Share in LangChain Discord
-- Share in r/MachineLearning
+
 ```
 
 ---

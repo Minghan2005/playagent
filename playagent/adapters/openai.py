@@ -5,13 +5,15 @@ from __future__ import annotations
 import json
 import logging
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 try:
     import openai
 except ImportError as exc:  # pragma: no cover
+    # Scenario: user did `pip install playagent` without the openai extra.
     raise ImportError(
-        "OpenAI adapter requires openai package. Install with: pip install playagent[openai]"
+        "OpenAI adapter requires the openai package. Install it with: pip install playagent[openai]"
     ) from exc
 
 from playagent.core import get_current_session_id
@@ -62,7 +64,9 @@ def _parse_tool_calls(raw_tool_calls: Any) -> list[ToolCall]:
     return parsed
 
 
-def _finalize_standalone_session(session: Session | None, status: str, error: str | None = None) -> None:
+def _finalize_standalone_session(
+    session: Session | None, status: str, error: str | None = None
+) -> None:
     """Mark standalone sessions complete so lifecycle mirrors decorator-based sessions."""
     if session is None:
         return

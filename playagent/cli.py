@@ -10,7 +10,13 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from playagent.storage import get_classification, get_report_stats, get_session, get_trace_events, list_sessions
+from playagent.storage import (
+    get_classification,
+    get_report_stats,
+    get_session,
+    get_trace_events,
+    list_sessions,
+)
 
 SIGNAL_GREEN = "#34d399"
 FAIL_RED = "#f87171"
@@ -19,7 +25,15 @@ TOOL_CYAN = "#67e8f9"
 OFF_WHITE = "#f1f5f9"
 MUTED_GRAY = "#6b7280"
 
-cli = typer.Typer(help="PlayAgent CLI")
+cli = typer.Typer(
+    help=(
+        "PlayAgent CLI - inspect traces, run reports, and check your environment.\n\n"
+        "Common workflows:\n\n"
+        "  playagent trace view sess_a1b2c3d4  # inspect a trace\n\n"
+        "  playagent report --last 50          # pass/fail report\n\n"
+        "  playagent doctor                    # check API keys and DB\n"
+    )
+)
 trace_app = typer.Typer(help="Trace inspection commands")
 cli.add_typer(trace_app, name="trace")
 
@@ -121,8 +135,14 @@ def _render_plain_trace_view(trace_id: str) -> str:
 
 
 @trace_app.command("view")
-def trace_view(ctx: typer.Context, trace_id: str) -> None:
-    """View a full trace with turns and tool calls."""
+def trace_view(
+    ctx: typer.Context,
+    trace_id: str = typer.Argument(
+        ...,
+        help="Session ID to inspect, e.g. sess_a1b2c3d4. Run 'playagent trace list' to find IDs.",
+    ),
+) -> None:
+    """Show every turn, tool call, and classification result for a single trace session."""
     state = _state(ctx)
     session = get_session(trace_id)
     if session is None:
@@ -141,7 +161,9 @@ def trace_view(ctx: typer.Context, trace_id: str) -> None:
     summary.add_row("[bold]id[/bold]", session.id)
     summary.add_row("[bold]agent[/bold]", session.agent_name)
     summary.add_row("[bold]started[/bold]", session.started_at)
-    summary.add_row("[bold]duration[/bold]", _duration_seconds(session.started_at, session.ended_at))
+    summary.add_row(
+        "[bold]duration[/bold]", _duration_seconds(session.started_at, session.ended_at)
+    )
     summary.add_row("[bold]status[/bold]", _status_label(session.status))
     console.print(Panel(summary, title="Trace Session", border_style=TOOL_CYAN))
 
@@ -162,9 +184,7 @@ def trace_view(ctx: typer.Context, trace_id: str) -> None:
         else:
             lines.append("[bold]Tool Calls:[/bold] []")
 
-        console.print(
-            Panel("\n".join(lines), title=f"Turn {event.turn}", border_style=MUTED_GRAY)
-        )
+        console.print(Panel("\n".join(lines), title=f"Turn {event.turn}", border_style=MUTED_GRAY))
 
     if classification is not None:
         border = SIGNAL_GREEN if classification.status == "passed" else FAIL_RED
@@ -264,6 +284,86 @@ def report(
                 }
             )
         )
+
+
+@cli.command("doctor")
+def doctor(ctx: typer.Context) -> None:
+    """Check PlayAgent environment, API keys, and storage connectivity."""
+    import os
+
+    from playagent.core import validate_environment
+    from playagent.storage import get_db_path, init_db
+
+    state = _state(ctx)
+
+    # Build check list: (label, passed, detail)
+    checks: list[tuple[str, bool, str]] = []
+
+    # --- env + writability checks via validate_environment() ---
+    warnings = validate_environment()
+
+    openai_ok = not os.environ.get("OPENAI_API_KEY", "") == ""
+    checks.append(("OPENAI_API_KEY", openai_ok, "set" if openai_ok else "not set"))
+
+    anthropic_ok = not os.environ.get("ANTHROPIC_API_KEY", "") == ""
+    checks.append(("ANTHROPIC_API_KEY", anthropic_ok, "set" if anthropic_ok else "not set"))
+
+    db_env = os.environ.get("PLAYAGENT_DB_PATH", "")
+    db_writable = not any("not writable" in w for w in warnings)
+    checks.append(
+        (
+            "PLAYAGENT_DB_PATH",
+            db_writable,
+            db_env if db_env else "default (~/.playagent/db.sqlite)",
+        )
+    )
+
+    # --- DB connectivity check ---
+    try:
+        db_path = get_db_path()
+        init_db(db_path)
+        checks.append(("database", True, str(db_path)))
+    except Exception as exc:  # noqa: BLE001
+        checks.append(("database", False, str(exc)))
+
+    all_ok = all(ok for _, ok, _ in checks)
+
+    if state.quiet or state.ci:
+        for name, ok, detail in checks:
+            status_str = "ok" if ok else "fail"
+            typer.echo(f"{status_str}\t{name}\t{detail}")
+        if warnings:
+            for w in warnings:
+                typer.echo(f"warn\t{w}")
+        if state.ci:
+            typer.echo(json.dumps({"healthy": all_ok}))
+        if not all_ok:
+            raise typer.Exit(code=1)
+        return
+
+    console = Console()
+    table = Table(title="PlayAgent Doctor", show_header=True)
+    table.add_column("check", style=MUTED_GRAY)
+    table.add_column("status")
+    table.add_column("detail", style=OFF_WHITE)
+
+    for name, ok, detail in checks:
+        status_markup = (
+            f"[{SIGNAL_GREEN}]ok[/{SIGNAL_GREEN}]" if ok else f"[{FAIL_RED}]fail[/{FAIL_RED}]"
+        )
+        table.add_row(name, status_markup, detail)
+
+    console.print(table)
+
+    if all_ok:
+        console.print(f"[{SIGNAL_GREEN}]All checks passed.[/{SIGNAL_GREEN}]")
+    else:
+        msg = f"[{FAIL_RED}]Some checks failed. Fix the issues above and re-run.[/{FAIL_RED}]"
+        console.print(msg)
+        if warnings:
+            for w in warnings:
+                console.print(f"  [{WARN_AMBER}]warn:[/{WARN_AMBER}] {w}")
+        raise typer.Exit(code=1)
 
 
 def app() -> None:

@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import asyncio
-from contextlib import contextmanager
 import contextvars
-from functools import wraps
 import logging
-from typing import Any, Callable, Generator, TypeVar, cast
+import os
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from functools import wraps
+from typing import Any, TypeVar, cast
 
 from playagent.models import Session, generate_id, now_utc
-from playagent.storage import save_session, update_session
+from playagent.storage import get_db_path, save_session, update_session
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -22,6 +24,52 @@ _current_session: contextvars.ContextVar[str | None] = contextvars.ContextVar(
 def get_current_session_id() -> str | None:
     """Return the active session id from context state, if any."""
     return _current_session.get()
+
+
+def validate_environment() -> list[str]:
+    """Check PlayAgent environment and return a list of warning strings.
+
+    Returns an empty list when everything is configured correctly.
+    Never raises — all failures are captured as warning strings.
+    """
+    warnings: list[str] = []
+
+    try:
+        # Check OPENAI_API_KEY — required for OpenAI adapter and classifier
+        if not os.environ.get("OPENAI_API_KEY"):
+            warnings.append(
+                "OPENAI_API_KEY is not set. "
+                "Required for the OpenAI adapter and failure classifier. "
+                "Add it to your .env file or set it as an environment variable."
+            )
+
+        # Check ANTHROPIC_API_KEY — required for Anthropic adapter
+        if not os.environ.get("ANTHROPIC_API_KEY"):
+            warnings.append(
+                "ANTHROPIC_API_KEY is not set. "
+                "Required for the Anthropic adapter. "
+                "Add it to your .env file or set it as an environment variable."
+            )
+
+        # Check PLAYAGENT_DB_PATH directory is writable
+        try:
+            db_path = get_db_path()
+            db_dir = db_path.parent
+            db_dir.mkdir(parents=True, exist_ok=True)
+            # Attempt a write probe to verify the directory is actually writable
+            probe = db_dir / ".playagent_write_probe"
+            probe.write_text("ok")
+            probe.unlink()
+        except Exception as exc:  # noqa: BLE001
+            db_env = os.environ.get("PLAYAGENT_DB_PATH", "~/.playagent/db.sqlite")
+            warnings.append(
+                f"PLAYAGENT_DB_PATH directory is not writable: {db_env} ({exc}). "
+                "Check file permissions or set PLAYAGENT_DB_PATH to a writable location."
+            )
+    except Exception as exc:  # noqa: BLE001
+        logging.warning("PlayAgent validate_environment internal error: %s", exc)
+
+    return warnings
 
 
 def _new_session(agent_name: str, metadata: dict[str, Any]) -> Session:
@@ -38,7 +86,9 @@ def _new_session(agent_name: str, metadata: dict[str, Any]) -> Session:
     )
 
 
-def _safe_start_session(agent_name: str, metadata: dict[str, Any]) -> tuple[Session | None, Any | None]:
+def _safe_start_session(
+    agent_name: str, metadata: dict[str, Any]
+) -> tuple[Session | None, Any | None]:
     session: Session | None = None
     token: Any | None = None
     try:

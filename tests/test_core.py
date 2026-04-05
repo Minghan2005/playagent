@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from playagent.core import get_current_session_id, record
+from playagent.core import get_current_session_id, record, validate_environment
 from playagent.storage import get_session, list_sessions
 
 
@@ -107,3 +107,45 @@ def test_record_custom_name(playagent_storage):
     sessions = list_sessions(limit=1, db_path=playagent_storage)
     assert sessions
     assert sessions[0].agent_name == "custom_agent"
+
+
+def test_validate_environment_all_set(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setenv("PLAYAGENT_DB_PATH", str(tmp_path / "db.sqlite"))
+
+    warnings = validate_environment()
+    assert warnings == []
+
+
+def test_validate_environment_missing_keys(tmp_path, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("PLAYAGENT_DB_PATH", str(tmp_path / "db.sqlite"))
+
+    warnings = validate_environment()
+    assert any("OPENAI_API_KEY" in w for w in warnings)
+    assert any("ANTHROPIC_API_KEY" in w for w in warnings)
+
+
+def test_validate_environment_returns_list(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+
+    result = validate_environment()
+    assert isinstance(result, list)
+
+
+def test_record_async_exception(playagent_storage):
+    import asyncio
+
+    @record
+    async def broken() -> None:
+        raise ValueError("async boom")
+
+    with pytest.raises(ValueError, match="async boom"):
+        asyncio.run(broken())
+
+    sessions = list_sessions(limit=1, db_path=playagent_storage)
+    assert sessions
+    assert sessions[0].status == "failed"

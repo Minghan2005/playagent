@@ -14,6 +14,12 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-%2334d399?style=flat-square"></a>
 </p>
 
+---
+
+**Quick Links:** [Quickstart](#quickstart) · [Assertions](docs/assertions.md) · [Failure Types](docs/failure-types.md) · [Contributing](docs/contributing.md)
+
+---
+
 ```bash
 pip install playagent[all]
 ```

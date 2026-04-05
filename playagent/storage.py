@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 import logging
 import os
-from pathlib import Path
 import sqlite3
+from pathlib import Path
 from typing import Any
 
 from playagent.models import ClassificationResult, Session, ToolCall, TraceEvent
@@ -41,7 +41,9 @@ def init_db(db_path: Path) -> None:
                 """
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_status ON sessions(status)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_created_at ON sessions(created_at)")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_sessions_created_at ON sessions(created_at)"
+            )
 
             conn.execute(
                 """
@@ -64,8 +66,12 @@ def init_db(db_path: Path) -> None:
                 )
                 """
             )
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_trace_events_session_id ON trace_events(session_id)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_trace_events_turn ON trace_events(session_id, turn)")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_trace_events_session_id ON trace_events(session_id)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_trace_events_turn ON trace_events(session_id, turn)"
+            )
 
             conn.execute(
                 """
@@ -82,7 +88,10 @@ def init_db(db_path: Path) -> None:
                 )
                 """
             )
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_classifications_session_id ON classifications(session_id)")
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_classifications_session_id"
+                " ON classifications(session_id)"
+            )
             conn.commit()
     except Exception as exc:  # noqa: BLE001
         logging.warning("Failed to initialize database at %s: %s", db_path, exc)
@@ -97,7 +106,14 @@ def get_connection(db_path: Path | None = None) -> sqlite3.Connection | None:
         conn.row_factory = sqlite3.Row
         return conn
     except Exception as exc:  # noqa: BLE001
-        logging.warning("Failed to open database connection: %s", exc)
+        # Scenario: DB file is corrupted, permissions are wrong, or the path is on a read-only FS.
+        resolved_path = db_path if db_path is not None else get_db_path()
+        logging.warning(
+            "Could not open PlayAgent database at %s. "
+            "Check file permissions or delete it to reset. Error: %s",
+            resolved_path,
+            exc,
+        )
         return None
 
 
@@ -165,7 +181,10 @@ def save_session(session: Session, db_path: Path | None = None) -> None:
         with conn:
             conn.execute(
                 """
-                INSERT INTO sessions (id, agent_name, status, started_at, ended_at, metadata, error, classification, created_at)
+                INSERT INTO sessions (
+                    id, agent_name, status, started_at, ended_at,
+                    metadata, error, classification, created_at
+                )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
@@ -359,7 +378,10 @@ def save_classification(result: ClassificationResult, db_path: Path | None = Non
         with conn:
             conn.execute(
                 """
-                INSERT INTO classifications (id, session_id, status, failure_type, confidence, explanation, model_used, created_at)
+                INSERT INTO classifications (
+                    id, session_id, status, failure_type,
+                    confidence, explanation, model_used, created_at
+                )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
@@ -419,7 +441,9 @@ def get_report_stats(limit: int | None = None, db_path: Path | None = None) -> d
             }
 
         if limit is None:
-            total_sessions = int(conn.execute("SELECT COUNT(*) AS count FROM sessions").fetchone()["count"])
+            total_sessions = int(
+                conn.execute("SELECT COUNT(*) AS count FROM sessions").fetchone()["count"]
+            )
             status_rows = conn.execute(
                 "SELECT status, COUNT(*) AS count FROM sessions GROUP BY status"
             ).fetchall()
@@ -442,7 +466,8 @@ def get_report_stats(limit: int | None = None, db_path: Path | None = None) -> d
         else:
             total_sessions = int(
                 conn.execute(
-                    "SELECT COUNT(*) AS count FROM (SELECT id FROM sessions ORDER BY created_at DESC LIMIT ?)",
+                    "SELECT COUNT(*) AS count FROM "
+                    "(SELECT id FROM sessions ORDER BY created_at DESC LIMIT ?)",
                     (limit,),
                 ).fetchone()["count"]
             )
@@ -458,7 +483,9 @@ def get_report_stats(limit: int | None = None, db_path: Path | None = None) -> d
             ).fetchall()
             avg_duration_row = conn.execute(
                 """
-                SELECT AVG((julianday(s.ended_at) - julianday(s.started_at)) * 86400) AS avg_duration
+                SELECT AVG(
+                    (julianday(s.ended_at) - julianday(s.started_at)) * 86400
+                ) AS avg_duration
                 FROM (
                     SELECT started_at, ended_at
                     FROM sessions

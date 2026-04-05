@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import types
 from unittest.mock import patch
+
+import pytest
 
 from playagent.classifier import classify_trace, evaluate, score_goal
 from playagent.models import Session, ToolCall, TraceEvent
@@ -186,9 +189,10 @@ def test_score_goal_not_completed(playagent_storage):
 
 
 def test_evaluate_runs_both():
-    with patch("playagent.classifier.classify_trace") as classify_mock, patch(
-        "playagent.classifier.score_goal"
-    ) as score_mock:
+    with (
+        patch("playagent.classifier.classify_trace") as classify_mock,
+        patch("playagent.classifier.score_goal") as score_mock,
+    ):
         classify_mock.return_value = SimpleClassification(status="passed")
         score_mock.return_value = {
             "completed": True,
@@ -211,3 +215,90 @@ class SimpleClassification:
 
     def __repr__(self) -> str:
         return json.dumps({"status": self.status})
+
+
+def test_score_goal_empty_events(playagent_storage):
+    session = _session("sess_goal_empty")
+    save_session(session, db_path=playagent_storage)
+    # No events saved
+
+    with patch("playagent.classifier._call_openai_json") as llm_call:
+        result = score_goal(session.id, "do something")
+
+    assert result["completed"] is False
+    assert result["score"] == 0.0
+    assert llm_call.call_count == 0
+
+
+def test_strip_code_fences_plain_json():
+    from playagent.classifier import _strip_code_fences
+
+    raw = '```json\n{"status": "passed"}\n```'
+    cleaned = _strip_code_fences(raw)
+    assert cleaned == '{"status": "passed"}'
+
+
+def test_strip_code_fences_no_fence():
+    from playagent.classifier import _strip_code_fences
+
+    raw = '{"status": "passed"}'
+    assert _strip_code_fences(raw) == raw
+
+
+def test_strip_code_fences_generic_fence():
+    from playagent.classifier import _strip_code_fences
+
+    raw = '```\n{"status": "passed"}\n```'
+    cleaned = _strip_code_fences(raw)
+    assert cleaned == '{"status": "passed"}'
+
+
+def test_normalize_invalid_failure_type(playagent_storage):
+    """Unknown failure type falls back to context_loss."""
+    session = _session("sess_bad_type")
+    save_session(session, db_path=playagent_storage)
+    save_trace_event(_event(session.id), db_path=playagent_storage)
+
+    with patch(
+        "playagent.classifier._call_openai_json",
+        return_value={
+            "status": "failed",
+            "failure_type": "totally_unknown_type",
+            "confidence": 0.8,
+            "explanation": "something weird",
+        },
+    ):
+        result = classify_trace(session.id)
+
+    assert result.failure_type == "context_loss"
+
+
+def test_call_openai_json_missing_key(monkeypatch):
+    from playagent.classifier import _call_openai_json
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    with pytest.raises(OSError, match="OPENAI_API_KEY"):
+        _call_openai_json("sys", "user", "gpt-4o-mini")
+
+
+def test_call_openai_json_invalid_json_response(monkeypatch):
+    """LLM returns non-JSON — should return low-confidence fallback dict."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+
+    fake_choice = types.SimpleNamespace(
+        message=types.SimpleNamespace(content="this is not json at all")
+    )
+    fake_response = types.SimpleNamespace(choices=[fake_choice])
+    fake_completions = types.SimpleNamespace(create=lambda *a, **kw: fake_response)
+    fake_chat = types.SimpleNamespace(completions=fake_completions)
+    fake_client = types.SimpleNamespace(chat=fake_chat)
+
+    with patch("openai.OpenAI", return_value=fake_client):
+        from playagent.classifier import _call_openai_json
+
+        result = _call_openai_json("sys", "user", "gpt-4o-mini")
+
+    assert result["status"] == "failed"
+    assert result["confidence"] == 0.0
+    assert result["failure_type"] == "context_loss"
