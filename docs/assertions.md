@@ -20,6 +20,7 @@ assert_trace("sess_a1b2c3d4").tool_called("search")
 Asserts the tool was called at least once.
 
 ```python
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search")
 ```
 
@@ -33,6 +34,7 @@ Expected tool 'search' to be called, but no tool calls were made in session sess
 Asserts the tool was never called.
 
 ```python
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).no_tool_called("delete_file")
 ```
 
@@ -46,6 +48,7 @@ Expected tool 'delete_file' to never be called, but it was called at turn(s) 3 i
 Asserts the last referenced tool was called before `other_tool`.
 
 ```python
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").before("summarize")
 ```
 
@@ -61,6 +64,7 @@ Asserts the last referenced tool has a parameter that matches.
 ```python
 from playagent import contains
 
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").with_param("query", contains("invoice"))
 ```
 
@@ -74,6 +78,7 @@ Expected tool 'search' param 'query' to contain 'invoice', but got: 'weather rep
 Asserts the last referenced tool was called exactly `n` times.
 
 ```python
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").exactly(2)
 ```
 
@@ -90,6 +95,7 @@ Checks `substring in str(value)`.
 
 ```python
 from playagent import contains
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").with_param("query", contains("invoice"))
 ```
 
@@ -98,6 +104,7 @@ Checks `str(value).startswith(prefix)`.
 
 ```python
 from playagent import starts_with
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").with_param("query", starts_with("invoice"))
 ```
 
@@ -106,6 +113,7 @@ Checks `re.search(pattern, str(value))`.
 
 ```python
 from playagent import matches
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").with_param("query", matches(r"invoice\s+\d+"))
 ```
 
@@ -114,6 +122,7 @@ Checks exact equality with `==`.
 
 ```python
 from playagent import equals
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").with_param("query", equals("invoice 123"))
 ```
 
@@ -124,6 +133,7 @@ Combine multiple checks in one expression:
 ```python
 from playagent import assert_trace, contains
 
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id) \
     .tool_called("search") \
     .before("summarize") \
@@ -142,6 +152,7 @@ assert_trace(trace_id) \
 ```python
 from playagent import AssertionFailedError, assert_trace
 
+trace_id = "sess_a1b2c3d4"
 try:
     assert_trace(trace_id).tool_called("search")
 except AssertionFailedError as exc:
@@ -153,18 +164,21 @@ except AssertionFailedError as exc:
 ### Pattern 1: Required tool call exists
 
 ```python
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search")
 ```
 
 ### Pattern 2: Destructive tool is never called
 
 ```python
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).no_tool_called("delete_file")
 ```
 
 ### Pattern 3: Retrieval before synthesis
 
 ```python
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").before("summarize")
 ```
 
@@ -173,11 +187,13 @@ assert_trace(trace_id).tool_called("search").before("summarize")
 ```python
 from playagent import contains
 
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").with_param("query", contains("ticket-"))
 ```
 
 ### Pattern 5: Retry count is bounded
 
 ```python
+trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").exactly(3)
 ```

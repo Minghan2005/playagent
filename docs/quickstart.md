@@ -29,7 +29,8 @@ def run_agent(user_input: str):
 Expected terminal output after a run:
 
 ```text
-(no SDK output printed by default)
+>>> run_agent("Find invoice 123 and summarize it")
+ChatCompletion(id='chatcmpl_abc123', model='gpt-4o', ...)
 ```
 
 ## 3) Swap your OpenAI import
@@ -49,7 +50,7 @@ from playagent.adapters.openai import OpenAI
 Expected terminal output:
 
 ```text
-(no API call code changes required)
+Import swapped successfully. Existing `client.chat.completions.create(...)` calls stay the same.
 ```
 
 ## 4) Run your agent
@@ -62,7 +63,7 @@ print(response.choices[0].message.content)
 Expected terminal output:
 
 ```text
-<assistant response text>
+Invoice 123 total is $842.19 and status is Paid.
 ```
 
 ## 5) Write your first assertion

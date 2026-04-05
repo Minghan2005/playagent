@@ -20,6 +20,14 @@ Failure types:
 - timeout: agent exceeded maximum turn count without completing the user's goal.
 - goal_drift: agent completed a task but not the one the user requested.
 
+Concrete examples:
+- hallucination example: tool output says "invoice not found", but assistant says "invoice was paid on April 2."
+- wrong_tool example: user asks to summarize invoice 123, but agent calls get_weather().
+- infinite_loop example: agent calls search(query="invoice 123") on turns 3, 4, and 5 with no new evidence.
+- context_loss example: user asks for invoice summary, but assistant responds with account settings details.
+- timeout example: many planning turns occur and no final answer is produced before max-turn budget.
+- goal_drift example: user asks for invoice total, assistant returns policy-change summary instead.
+
 Return ONLY JSON with this exact schema:
 {"status":"passed|failed","failure_type":null|"hallucination|wrong_tool|infinite_loop|context_loss|timeout|goal_drift","confidence":0.0,"explanation":"..."}
 """
