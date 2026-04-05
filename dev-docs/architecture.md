@@ -16,15 +16,19 @@ playagent/                          ← repo root
 │   ├── classifier.py               ← classify_trace(), score_goal(), evaluate()
 │   ├── cli.py                      ← all CLI commands (Typer + Rich)
 │   │
-│   └── adapters/
+│   ├── adapters/
 │       ├── __init__.py
 │       ├── openai.py               ← OpenAI drop-in adapter
 │       └── anthropic.py            ← Anthropic drop-in adapter
+│
+│   └── personas/
+│       └── __init__.py
 │
 ├── tests/
 │   ├── __init__.py
 │   ├── conftest.py                 ← pytest fixtures, tmp SQLite path
 │   ├── test_core.py                ← @record and trace() tests
+│   ├── test_storage.py             ← storage layer tests
 │   ├── test_assertions.py          ← DSL tests
 │   ├── test_classifier.py          ← classifier tests (mocked LLM)
 │   ├── test_adapters.py            ← adapter tests (mocked OpenAI/Anthropic)
@@ -42,7 +46,8 @@ playagent/                          ← repo root
 │
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                  ← GitHub Actions CI pipeline
+│       ├── ci.yml                  ← GitHub Actions CI pipeline
+│       └── publish.yml             ← PyPI publish workflow
 │
 ├── action.yml                      ← GitHub Actions marketplace action
 ├── pyproject.toml                  ← package metadata, dependencies, CLI entry point

@@ -278,6 +278,7 @@ print("✓ Fast path works for empty session")
 playagent --version
 playagent trace list
 playagent report
+playagent doctor
 
 # With a real session in the DB
 playagent trace view sess_test1234
