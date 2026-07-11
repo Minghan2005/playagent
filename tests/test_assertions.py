@@ -8,6 +8,7 @@ from playagent.assertions import (
     AssertionFailedError,
     assert_trace,
     contains,
+    ends_with,
     equals,
     matches,
     starts_with,
@@ -60,6 +61,23 @@ def test_with_param_starts_with(playagent_storage, sample_trace_event):
     assert_trace(sample_trace_event.session_id).tool_called("search").with_param(
         "query", starts_with("invoice")
     )
+
+
+def test_with_param_ends_with_passes(playagent_storage, sample_trace_event):
+    assert_trace(sample_trace_event.session_id).tool_called("search").with_param(
+        "query", ends_with("123")
+    )
+
+
+def test_with_param_ends_with_fails_with_expected_and_actual(playagent_storage, sample_trace_event):
+    with pytest.raises(AssertionFailedError) as err:
+        assert_trace(sample_trace_event.session_id).tool_called("search").with_param(
+            "query", ends_with("456")
+        )
+
+    message = str(err.value)
+    assert "end with '456'" in message
+    assert "'invoice 123'" in message
 
 
 def test_with_param_matches_regex(playagent_storage, sample_trace_event):

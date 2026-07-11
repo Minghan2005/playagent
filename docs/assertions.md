@@ -108,6 +108,15 @@ trace_id = "sess_a1b2c3d4"
 assert_trace(trace_id).tool_called("search").with_param("query", starts_with("invoice"))
 ```
 
+### `ends_with(suffix: str)`
+Checks `str(value).endswith(suffix)`.
+
+```python
+from playagent import ends_with
+trace_id = "sess_a1b2c3d4"
+assert_trace(trace_id).tool_called("search").with_param("query", ends_with("123"))
+```
+
 ### `matches(pattern: str)`
 Checks `re.search(pattern, str(value))`.
 

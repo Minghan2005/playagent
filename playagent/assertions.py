@@ -42,6 +42,14 @@ def starts_with(prefix: str) -> Matcher:
     )
 
 
+def ends_with(suffix: str) -> Matcher:
+    """Create matcher that checks suffix in str(value)."""
+    return Matcher(
+        description=f"end with {suffix!r}",
+        predicate=lambda value: str(value).endswith(suffix),
+    )
+
+
 def matches(pattern: str) -> Matcher:
     """Create matcher that checks regex search against str(value)."""
     return Matcher(
