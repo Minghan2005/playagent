@@ -88,6 +88,34 @@ Failure message format:
 Expected tool 'search' to be called exactly 2 time(s), but found 1 in session sess_a1b2c3d4.
 ```
 
+### `at_least(n: int) -> AssertionChain`
+Asserts the last referenced tool was called at least `n` times.
+
+```python
+trace_id = "sess_a1b2c3d4"
+assert_trace(trace_id).tool_called("search").at_least(1)
+```
+
+Failure message format:
+
+```text
+Expected tool 'search' to be called at least 2 time(s), but found 1 in session sess_a1b2c3d4.
+```
+
+### `at_most(n: int) -> AssertionChain`
+Asserts the last referenced tool was called at most `n` times.
+
+```python
+trace_id = "sess_a1b2c3d4"
+assert_trace(trace_id).tool_called("search").at_most(2)
+```
+
+Failure message format:
+
+```text
+Expected tool 'search' to be called at most 0 time(s), but found 1 in session sess_a1b2c3d4.
+```
+
 ## 4) String matchers
 
 ### `contains(substring: str)`

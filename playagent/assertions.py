@@ -189,6 +189,30 @@ class AssertionChain:
             )
         return self
 
+    def at_least(self, n: int) -> AssertionChain:
+        """Assert minimum call count for the last referenced tool."""
+        tool_name = self._require_last_tool()
+        occurrences = self._tool_occurrences(tool_name)
+        actual = len(occurrences)
+        if actual < n:
+            raise AssertionFailedError(
+                f"Expected tool '{tool_name}' to be called at least {n} time(s), "
+                f"but found {actual} in session {self.trace_id}."
+            )
+        return self
+
+    def at_most(self, n: int) -> AssertionChain:
+        """Assert maximum call count for the last referenced tool."""
+        tool_name = self._require_last_tool()
+        occurrences = self._tool_occurrences(tool_name)
+        actual = len(occurrences)
+        if actual > n:
+            raise AssertionFailedError(
+                f"Expected tool '{tool_name}' to be called at most {n} time(s), "
+                f"but found {actual} in session {self.trace_id}."
+            )
+        return self
+
 
 def assert_trace(trace_id: str) -> AssertionChain:
     """Create an assertion chain for a trace/session id."""

@@ -83,6 +83,34 @@ def test_exactly_wrong_count(playagent_storage, sample_trace_event):
         assert_trace(sample_trace_event.session_id).tool_called("search").exactly(2)
 
 
+@pytest.mark.parametrize("minimum", [0, 1])
+def test_at_least_passes_at_and_below_actual_count(playagent_storage, sample_trace_event, minimum):
+    assert_trace(sample_trace_event.session_id).tool_called("search").at_least(minimum)
+
+
+def test_at_least_fails_above_actual_count(playagent_storage, sample_trace_event):
+    with pytest.raises(AssertionFailedError) as err:
+        assert_trace(sample_trace_event.session_id).tool_called("search").at_least(2)
+
+    message = str(err.value)
+    assert "at least 2 time(s)" in message
+    assert "found 1" in message
+
+
+@pytest.mark.parametrize("maximum", [1, 2])
+def test_at_most_passes_at_and_above_actual_count(playagent_storage, sample_trace_event, maximum):
+    assert_trace(sample_trace_event.session_id).tool_called("search").at_most(maximum)
+
+
+def test_at_most_fails_below_actual_count(playagent_storage, sample_trace_event):
+    with pytest.raises(AssertionFailedError) as err:
+        assert_trace(sample_trace_event.session_id).tool_called("search").at_most(0)
+
+    message = str(err.value)
+    assert "at most 0 time(s)" in message
+    assert "found 1" in message
+
+
 def test_chain_combined_assertions(playagent_storage, sample_trace_event):
     assert_trace(sample_trace_event.session_id).tool_called("search").before(
         "summarize"
